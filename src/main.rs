@@ -16,7 +16,6 @@ use crate::handler::handle_proxy_request;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    // Quick start: use default initialization
     colog::init();
 
     let config = MaestroConfig::from_file("maestro.toml").unwrap();

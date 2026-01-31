@@ -65,7 +65,7 @@ pub async fn handle_proxy_request(
                 )),
             }
         }
-        // Backend connection error (e.g., port 3000 not open)
+
         Ok(Err(e)) => {
             warn!("Proxy request failed: {:?}", e);
             Ok(error_response(
@@ -75,7 +75,7 @@ pub async fn handle_proxy_request(
                 &std::io::Error::new(std::io::ErrorKind::Other, "Connection error"),
             ))
         }
-        // Timeout occurred
+
         Err(_) => Ok(error_response(
             StatusCode::GATEWAY_TIMEOUT,
             "Backend server response timed out (504 Gateway Timeout)",

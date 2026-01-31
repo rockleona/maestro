@@ -3,14 +3,16 @@ use http_body_util::Full;
 use hyper::{Response, StatusCode};
 use log::{info, warn};
 
-// Helper function: generate error response
 pub fn error_response(
     status: StatusCode,
     source: &str,
     destination: &str,
     reason: &std::io::Error,
 ) -> Response<Full<Bytes>> {
-    warn!("[FAILED] {}: {} -> {}\n{}", status, source, destination, reason);
+    warn!(
+        "[FAILED] {}: {} -> {}\n{}",
+        status, source, destination, reason
+    );
 
     Response::builder()
         .status(status)
