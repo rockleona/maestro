@@ -22,7 +22,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     let addr = MaestroConfig::server_addr(&config);
     let listener = TcpListener::bind(addr).await?;
-    let routes = MaestroConfig::routes(&config);
+    let routes = Arc::new(MaestroConfig::routes(&config).to_vec());
 
     info!(
         "✅ Reverse Proxy is activated at http://{}:{}",
@@ -45,10 +45,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     loop {
         let (stream, client_addr) = listener.accept().await?;
         let client_clone = Arc::clone(&shared_client);
+        let routes_clone = Arc::clone(&routes);
 
         tokio::task::spawn(async move {
             let service = service_fn(move |req| {
-                handle_proxy_request(req, Arc::clone(&client_clone), client_addr)
+                handle_proxy_request(req, Arc::clone(&client_clone), client_addr, Arc::clone(&routes_clone))
             });
 
             if let Err(err) = http1::Builder::new()

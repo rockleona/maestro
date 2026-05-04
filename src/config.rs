@@ -15,7 +15,7 @@ struct Server {
     port: u16,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 pub struct Route {
     pub path: String,
     pub target: String,

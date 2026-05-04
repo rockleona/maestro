@@ -11,14 +11,21 @@ use hyper_util::client::legacy::connect::HttpConnector;
 use log::warn;
 use tokio::time::timeout;
 
+use crate::config::Route;
 use crate::utils::{error_response, success_response};
 
-const BACKEND_URL: &str = "127.0.0.1:3000";
+fn find_route<'a>(routes: &'a [Route], path: &str) -> Option<&'a Route> {
+    routes
+        .iter()
+        .filter(|r| path.starts_with(r.path.as_str()))
+        .max_by_key(|r| r.path.len())
+}
 
 pub async fn handle_proxy_request(
     mut req: Request<hyper::body::Incoming>,
     client: Arc<Client<HttpConnector, hyper::body::Incoming>>,
     client_addr: SocketAddr,
+    routes: Arc<Vec<Route>>,
 ) -> Result<Response<Full<Bytes>>, std::convert::Infallible> {
     let client_ip = client_addr.ip().to_string();
     let x_forwarded_for = match req.headers().get("X-Forwarded-For") {
@@ -37,12 +44,39 @@ pub async fn handle_proxy_request(
         .path_and_query()
         .map(|pq| pq.as_str())
         .unwrap_or("/");
-    let new_uri = format!("http://{}{}", BACKEND_URL, path_query)
-        .parse::<Uri>()
-        .unwrap();
+
+    let request_path = req.uri().path();
+    let route = match find_route(&routes, request_path) {
+        Some(r) => r,
+        None => {
+            return Ok(error_response(
+                StatusCode::NOT_FOUND,
+                "No matching route found",
+                path_query,
+                &std::io::Error::new(std::io::ErrorKind::NotFound, "No route"),
+            ));
+        }
+    };
+
+    let target = route.target.trim_end_matches('/');
+    let new_uri = match format!("{}{}", target, path_query).parse::<Uri>() {
+        Ok(uri) => uri,
+        Err(_) => {
+            return Ok(error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Invalid backend target URL in route configuration",
+                path_query,
+                &std::io::Error::new(std::io::ErrorKind::InvalidInput, "Bad target URL"),
+            ));
+        }
+    };
     *req.uri_mut() = new_uri.clone();
 
-    req.headers_mut().insert(HOST, BACKEND_URL.parse().unwrap());
+    if let Some(authority) = new_uri.authority() {
+        if let Ok(header_val) = authority.as_str().parse() {
+            req.headers_mut().insert(HOST, header_val);
+        }
+    }
 
     let request_timeout = Duration::from_secs(5);
 
@@ -71,7 +105,7 @@ pub async fn handle_proxy_request(
             Ok(error_response(
                 StatusCode::BAD_GATEWAY,
                 "Unable to connect to backend server (502 Bad Gateway)",
-                BACKEND_URL,
+                &new_uri.to_string(),
                 &std::io::Error::new(std::io::ErrorKind::Other, "Connection error"),
             ))
         }
