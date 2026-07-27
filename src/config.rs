@@ -36,3 +36,24 @@ impl MaestroConfig {
         &self.routes
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn from_file_errors_on_missing_file() {
+        assert!(MaestroConfig::from_file("does-not-exist.toml").is_err());
+    }
+
+    #[test]
+    fn from_file_errors_on_malformed_toml() {
+        let path = std::env::temp_dir().join("maestro-test-malformed.toml");
+        fs::write(&path, "this is not valid toml [[[").unwrap();
+
+        let result = MaestroConfig::from_file(path.to_str().unwrap());
+
+        let _ = fs::remove_file(&path);
+        assert!(result.is_err());
+    }
+}

@@ -20,6 +20,15 @@ pub fn error_response(
         .unwrap()
 }
 
+pub fn not_found_response(source: &str, path: &str) -> Response<Full<Bytes>> {
+    warn!("[NOT FOUND] {}: no route matches {}", source, path);
+
+    Response::builder()
+        .status(StatusCode::NOT_FOUND)
+        .body(Full::new(Bytes::from(format!("No route matches {path}"))))
+        .unwrap()
+}
+
 pub fn success_response(
     status: StatusCode,
     source: &str,
